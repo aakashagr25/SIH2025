@@ -159,9 +159,16 @@ async function runSimulation() {
     try {
         const buses = await Bus.find({ isLiveTracked: { $ne: true } });
         for (const bus of buses) {
+            // { changed code }
+            // Defensive guard: skip buses that don't have a valid populated route name.
+            if (!bus.route || !bus.route.name || typeof bus.route.name !== 'string') {
+              console.warn(`Skipping simulation for ${bus.busNumber || bus._id}: missing or invalid route.name`, { busId: bus._id, route: bus.route });
+              continue;
+            }
+            // { changed code }
             let updatePayload = {};
             let busForSim = bus;
-
+             
             // Fetch and profile the route for the bus if it doesn't exist
             if (!bus.routeProfile || bus.routeProfile.stopDistances.length === 0) {
                 console.log(`Profiling route for bus ${bus.busNumber}...`);

@@ -70,10 +70,10 @@ export default function HeroSection() {
       <div className="grid md:grid-cols-2 gap-4">
         <div className="relative">
           {/* map input to state */}
-          <Input value={from} onChange={e => setFrom(e.target.value)} placeholder="From (e.g., Amritsar)" className="pl-10 ..." />
+          <Input value={from} onChange={e => setFrom(e.target.value)} placeholder="From (e.g., Amritsar)" className="pl-10 text-black" />
         </div>
         <div className="relative">
-          <Input value={to} onChange={e => setTo(e.target.value)} placeholder="To (e.g., Ludhiana)" className="pl-10 ..." />
+          <Input value={to} onChange={e => setTo(e.target.value)} placeholder="To (e.g., Ludhiana)" className="pl-10 text-black" />
         </div>
       </div>
       <Button size="lg" className="w-full ..." onClick={() => {
@@ -87,7 +87,7 @@ export default function HeroSection() {
               {/* Bus Number Search */}
     <TabsContent value="bus" className="space-y-4 slate-700">
       <div className="relative">
-        <Input value={busNumber} onChange={e => setBusNumber(e.target.value)} placeholder="Enter Bus Number (e.g., PB08AB1234)" className="pl-10 ..." />
+        <Input value={busNumber} onChange={e => setBusNumber(e.target.value)} placeholder="Enter Bus Number (e.g., PB08AB1234)" className="pl-10 text-black" />
       </div>
       <Button size="lg" className="w-full ..." onClick={() => {
         if (!busNumber) return;

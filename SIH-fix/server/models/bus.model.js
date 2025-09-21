@@ -4,35 +4,41 @@ const Schema = mongoose.Schema;
 // A sub-schema for any location point (source, destination, or stop)
 const LocationSchema = new Schema({
   name: { type: String, required: true },
-  coords: { type: [Number], required: true } // [latitude, longitude]
+  // STANDARDIZED: Using [longitude, latitude] for GeoJSON compatibility
+  coords: { type: [Number], required: true } // [longitude, latitude]
 }, { _id: false });
 
 const busSchema = new Schema({
-  busNumber: { type: String, required: true, unique: true },
-  source: { type: LocationSchema,  },
+  busNumber: { type: String, required: true, unique: true, index: true }, // Index for fast lookups
+  source: { type: LocationSchema },
   destination: { type: LocationSchema, required: false },
-  departureTime: { type: String, required: false },
-  arrivalTime: { type: String, required: false },
-    assignedDriver: { 
+  
+  assignedDriver: { 
     type: Schema.Types.ObjectId, 
     ref: 'Driver', 
     default: null 
   },
-  stops: [LocationSchema], // An array of stops using the LocationSchema
+  stops: [LocationSchema],
 
-  // --- Dynamic fields for live tracking ---
-  coordinates: { type: [Number], default: [0, 0] }, // [longitude, latitude]
+  // --- Live Tracking ---
+  // STANDARDIZED: Using [longitude, latitude]
+  coordinates: { type: [Number], default: [0, 0], index: '2dsphere' }, // 2dsphere index for geo-queries
+  
   heading: { type: Number, default: 0 },
   speed: { type: Number, default: 0 },
-  status: { type: String, default: 'On Time' },
-  passengers: { type: String, default: '0/40' },
+  status: { type: String, default: 'On Time', enum: ['On Time', 'Delayed', 'Early', 'On Break', 'Emergency', 'Inactive'] },
+  
+  // ENHANCED: Storing passengers as numbers for easier querying
+  passengerCount: { type: Number, default: 0 },
+  capacity: { type: Number, default: 40 },
+
   nextStop: { type: String, default: 'N/A' },
   eta: { type: String, default: 'N/A' },
   isActive: { type: Boolean, default: false },
   isAtStop: { type: Boolean, default: false },
   currentStopIndex: { type: Number, default: -1 },
 
-  // Field to store the full, multi-stop road route from Mapbox
+  // --- Route & Location History ---
   routeGeometry: {
     type: {
       type: String,
@@ -40,24 +46,18 @@ const busSchema = new Schema({
       default: 'LineString'
     },
     coordinates: {
-      type: [[Number]], // Array of [longitude, latitude] pairs
+      type: [[Number]], // Array of [longitude, latitude]
       default: []
     }
-  }, 
-  routeProfile: {
-    totalDistance: { type: Number, default: 0 },
-    mapboxDuration: { type: Number, default: 0 },
-    stopDistances: { type: [Number], default: [] }
-  } ,
-   lastLocation: {
-    coordinates: [Number],
-    ts: Date
   },
+  
+  // SUGGESTION: Trim this array in your application logic before saving.
+  // For example, always keep the last 50 locations.
   recentLocations: [{
-    coordinates: [Number],
+    coordinates: [Number], // [longitude, latitude]
     ts: Date
   }]
-});
+}, { timestamps: true }); // Adds createdAt and updatedAt automatically
 
 const Bus = mongoose.model('Bus', busSchema);
 

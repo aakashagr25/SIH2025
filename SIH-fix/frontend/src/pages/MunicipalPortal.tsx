@@ -37,13 +37,23 @@ declare global {
   }
 }
 
+
 // Mock authentication - in a real app, this would be handled by a backend service
 const MUNICIPAL_USERS = [
   { id: 'admin', password: 'admin123', name: 'Administrator', role: 'admin' },
   { id: 'traffic', password: 'traffic123', name: 'Traffic Control', role: 'traffic' },
   { id: 'support', password: 'support123', name: 'Support Staff', role: 'support' },
 ];
-
+interface Driver {
+  _id: string;
+  name: string;
+  licenseNumber?: string;
+  contact?: string;
+  status?: string;
+  assignedBus?: { busNumber?: string; route?: any };
+  updatedAt?: string;
+}
+const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
 export default function MunicipalPortal() {
   const [userId, setUserId] = useState('');
   const [password, setPassword] = useState('');
@@ -62,6 +72,7 @@ export default function MunicipalPortal() {
   // Track which buses are currently active (have live location updates)
   const [activeBuses, setActiveBuses] = useState<Set<string>>(new Set());
   const navigate = useNavigate();
+
 
   // Check if already logged in
   useEffect(() => {
@@ -105,6 +116,27 @@ export default function MunicipalPortal() {
     }, 800); // Simulate network delay
   };
   
+  const [drivers, setDrivers] = useState<Driver[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [err, setErr] = useState<string | null>(null);
+
+  useEffect(() => {
+    let mounted = true;
+    (async () => {
+      try {
+        const res = await fetch(`${API_URL}/drivers`);
+        if (!res.ok) throw new Error(`Status ${res.status}`);
+        const data = await res.json();
+        if (mounted) setDrivers(data);
+      } catch (e: any) {
+        console.error('fetch drivers failed', e);
+        if (mounted) setErr(String(e));
+      } finally {
+        if (mounted) setLoading(false);
+      }
+    })();
+    return () => { mounted = false; };
+  }, []);
   const handleLogout = () => {
     localStorage.removeItem('municipalUser');
     setIsLoggedIn(false);
@@ -461,14 +493,7 @@ export default function MunicipalPortal() {
           </TabsContent>
           
           <TabsContent value="drivers" className="space-y-6">
-            <DriverManagement 
-              buses={buses}
-              onDriverUpdate={(driver) => {
-                // In a real app, this would update the driver in the backend
-                console.log('Driver updated:', driver);
-              }}
-              onBusesUpdate={setBuses}
-            />
+            <DriverManagement/>
           </TabsContent>
           
           <TabsContent value="reports" className="space-y-6">

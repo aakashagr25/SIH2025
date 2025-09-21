@@ -29,6 +29,7 @@ app.use(express.json({limit :'1mb'}));
 app.use(express.urlencoded({ extended: true, limit: '1mb' }));
 
 
+
 // --- MEMORY MONITORING ---
 const intervalId = setInterval(() => {
   const used = process.memoryUsage();
@@ -92,11 +93,11 @@ app.use('/buses', busesRouter);
 const driversRouter = require('./routes/drivers');
 app.use('/drivers', driversRouter);
 
-// ...existing code...
+
 const routesRouter = require('./routes/routes');
 app.use('/routes', routesRouter);
-// ...existing code...
-// --- START SERVER ---
+
+
 server.listen(port, () => {
     console.log(`🚀 Server is running on port: ${port}`);
 });

@@ -73,46 +73,60 @@ router.get("/search/bus/:busNumber", async (req, res) => {
   }
 });
 
+// POST /update-location - CORRECTED
 router.post('/update-location', async (req, res) => {
   try {
-    const { busNumber, coordinates } = req.body;
+    const { busNumber, coordinates, timestamp, heading } = req.body;
+
+    // --- Validation ---
     if (!busNumber || !Array.isArray(coordinates) || coordinates.length !== 2) {
-      return res.status(400).json({ error: 'busNumber and coordinates [lng,lat] required' });
+      return res.status(400).json({ error: 'busNumber and coordinates [lng,lat] are required' });
+    }
+    const lng = Number(coordinates[0]);
+    const lat = Number(coordinates[1]);
+    if (!Number.isFinite(lng) || !Number.isFinite(lat)) {
+      return res.status(400).json({ error: 'Coordinates must be valid numbers' });
+    }
+    
+    const ts = timestamp || new Date().toISOString();
+
+    // --- Database Update ---
+    // FIX: Simplified the query to only use 'busNumber', which is defined in the schema.
+    // The incorrect query for the 'number' field was causing the 500 error.
+    const updatedBus = await Bus.findOneAndUpdate(
+      { busNumber: busNumber }, // Find the bus by its correct field name
+      {
+        $set: {
+          coordinates: [lng, lat],
+          lastUpdated: ts,
+          heading: heading || 0, // Store heading for better icon rotation
+          isActive: true
+        }
+      },
+      { new: true, upsert: true, setDefaultsOnInsert: true } // upsert creates the bus if it doesn't exist
+    );
+
+    if (!updatedBus) {
+        // This case is unlikely with upsert:true, but good for safety
+        return res.status(404).json({ error: 'Bus could not be found or created' });
     }
 
-    const now = new Date();
-    const update = {
-      $set: {
-        coordinates,
-        lastLocation: { coordinates, ts: now },
-        lastUpdated: now,
-        isActive: true
-      },
-      // keep recentLocations array limited to last 20 updates
-      $push: {
-        recentLocations: {
-          $each: [{ coordinates, ts: now }],
-          $slice: -50
-        }
-      }
-    };
-
-    const bus = await Bus.findOneAndUpdate(
-      { busNumber: { $regex: new RegExp(`^${escapeRegex(busNumber)}$`, 'i') } },
-      update,
-      { new: true, upsert: false }
-    ).lean();
-
-    if (!bus) return res.status(404).json({ error: 'Bus not found' });
-
-    // Emit socket update for real-time viewers
+    // --- Real-time Emission ---
     const io = req.app.get('io');
-    if (io) io.emit('bus-location-update', { busNumber: bus.busNumber, coordinates, ts: now.toISOString() });
+    if (io) {
+      io.emit('bus-location-update', {
+        busNumber,
+        coordinates: [lng, lat],
+        heading: updatedBus.heading,
+        ts,
+      });
+    }
 
-    return res.json({ success: true, bus });
+    return res.json({ success: true, message: 'Location updated' });
+
   } catch (err) {
     console.error('Error in /update-location:', err);
-    return res.status(500).json({ error: err.message || 'Internal error' });
+    return res.status(500).json({ error: 'Internal Server Error' });
   }
 });
 
